@@ -1,5 +1,6 @@
 from flask import Flask, jsonify, request
 from models import inventory_db, InventoryItem
+from external_api import fetch_product_by_barcode
 
 app = Flask(__name__)
 
@@ -23,15 +24,18 @@ def add_item():
     barcode = data.get("barcode")
     price = data.get("price")
     stock = data.get("stock")
-    product_details = data.get("product-details", {})
 
     # Vaidation
     if not barcode or price is None or stock is None:
         return jsonify({"error": "Missing required fields (barcode, price, stock)"}),400
     
+    # Automatically fetch product details from OpenFoodFacts using our helper
+    product_details = fetch_product_by_barcode(barcode)
+    
     # Generate unique ID
     new_id = inventory_db[-1].id + 1 if inventory_db else 1
 
+    # Create item with external API details
     new_item = InventoryItem(new_id, barcode, price, stock, product_details)
     inventory_db.append(new_item)
     return jsonify(new_item.to_dict()), 201
